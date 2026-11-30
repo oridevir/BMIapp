@@ -754,6 +754,9 @@ input::placeholder { color: var(--text2) !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 
+.hist-summary { margin: 0 0 10px; text-align: center; font-size: 16px; color: var(--ink); }
+.hist-summary strong { color: #0C7E76; }
+
 /* ═══ Range buttons above the charts (month / 3 months / year / all) ═══ */
 .range-bar { position: relative; display: flex; justify-content: space-between; gap: 2px; margin: 0 0 12px; padding: 4px;
   border-radius: 999px; background: rgba(255,255,255,.85); border: 1px solid rgba(15,143,134,.25); }
@@ -987,6 +990,8 @@ input::placeholder { color: var(--text2) !important; }
 
     <div id="hist-content">
         <!-- טווח זמן לגרפים — הכפתורים נבנים ב-renderRangeBar() -->
+        <!-- סיכום: כמה מדידות ומתי הראשונה — נבנה ב-renderSummary() -->
+        <p class="hist-summary" id="hist-summary"></p>
         <div class="range-bar" id="range-bar" role="group" aria-label="טווח הזמן בגרפים" hidden></div>
 
         <!-- Chart 1 — Weight -->
@@ -1246,6 +1251,7 @@ function renderHistory() {
     // sort newest first for table, oldest first for chart
     const sorted  = [...records].sort((a,b) => b.dt.localeCompare(a.dt));
     const chrono  = [...records].sort((a,b) => a.dt.localeCompare(b.dt));
+    renderSummary(chrono);
 
     // Table
     const tbody = document.getElementById('hist-tbody');
@@ -1267,6 +1273,24 @@ function renderHistory() {
     const shown = inRange(chrono);
     renderChartWeight(shown);
     renderChartBMI(shown);
+}
+
+/* ─── סיכום: מספר המדידות ותאריך הראשונה (כל המדידות, בלי קשר לטווח שנבחר) ─── */
+function agoText(days) {
+    const n = (v, one, two, many) => v === 1 ? one : v === 2 ? two : `${v} ${many}`;
+    if (days < 1)   return 'היום';
+    if (days < 14)  return 'לפני ' + n(days, 'יום', 'יומיים', 'ימים');
+    if (days < 60)  return 'לפני ' + n(Math.round(days / 7), 'שבוע', 'שבועיים', 'שבועות');
+    if (days < 730) return 'לפני ' + n(Math.round(days / 30.4), 'חודש', 'חודשיים', 'חודשים');
+    return 'לפני ' + n(Math.floor(days / 365), 'שנה', 'שנתיים', 'שנים');
+}
+function renderSummary(chrono) {
+    const first = chrono[0].dt;
+    const count = chrono.length === 1 ? 'מדידה אחת' : `${chrono.length} מדידות`;
+    const t = new Date(), today = `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;   // תאריך מקומי
+    const ago = agoText(Math.round(dayNum(today + 'T00:00') - dayNum(first.split('T')[0] + 'T00:00')));
+    document.getElementById('hist-summary').innerHTML =
+        `<strong>${count}</strong> · ${chrono.length === 1 ? '' : 'הראשונה '}ב-${formatDate(first.split('T')[0])} (${ago})`;
 }
 
 /* ─── טווח זמן לגרפים ─── */
