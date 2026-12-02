@@ -1270,7 +1270,7 @@ function renderHistory() {
 
 
     // Charts — רק בטווח הזמן שנבחר (הטבלה מציגה תמיד את הכל)
-    const shown = inRange(chrono);
+    const shown = byDay(inRange(chrono));
     renderChartWeight(shown);
     renderChartBMI(shown);
 }
@@ -1292,6 +1292,21 @@ function renderSummary(chrono) {
     document.getElementById('hist-summary').innerHTML =
         `<strong>${count}</strong> · ${chrono.length === 1 ? '' : 'הראשונה '}ב-${formatDate(first.split('T')[0])} (${ago})`;
 }
+
+/* ─── כמה שקילות באותו יום = נקודה אחת בגרפים, בממוצע שלהן (הטבלה מציגה את כולן) ─── */
+function byDay(chrono) {
+    const days = new Map();
+    chrono.forEach(r => {
+        const d = r.dt.split('T')[0];
+        if (!days.has(d)) days.set(d, []);
+        days.get(d).push(r);
+    });
+    return [...days].map(([d, rs]) => {
+        const mean = k => +(rs.reduce((a, r) => a + r[k], 0) / rs.length).toFixed(1);
+        return rs.length === 1 ? rs[0] : { dt: d + 'T12:00', weight: mean('weight'), bmi: mean('bmi'), n: rs.length };
+    });
+}
+const dayNote = r => r.n > 1 ? ` (ממוצע של ${r.n} שקילות)` : '';
 
 /* ─── טווח זמן לגרפים ─── */
 const RANGES = [ { days: 30, label: 'חודש' }, { days: 90, label: '3 חודשים' }, { days: 182, label: '6 חודשים' },
@@ -1541,7 +1556,7 @@ function renderChartWeight(data) {
             plugins: { legend: { display: false }, tooltip: { ...TOOLTIP_FADE,
                 filter: i => i.dataset.label === 'משקל (ק"ג)',
                 callbacks: { title: tooltipDate(data),
-                             label: c => `משקל (ק"ג): ${data[c.dataIndex].weight}` }   // הערך שנמדד, לא המוחלק
+                             label: c => `משקל (ק"ג): ${data[c.dataIndex].weight}${dayNote(data[c.dataIndex])}` }   // הערך שנמדד, לא המוחלק
             } },
             scales: {
                 x: timeAxis(data),
@@ -1600,7 +1615,7 @@ function renderChartBMI(data) {
                 tooltip: { ...TOOLTIP_FADE,
                     filter: i => i.dataset.label === 'BMI',
                     callbacks: { title: tooltipDate(data),
-                                 label: c => `BMI: ${data[c.dataIndex].bmi}` }   // הערך שנמדד, לא המוחלק
+                                 label: c => `BMI: ${data[c.dataIndex].bmi}${dayNote(data[c.dataIndex])}` }   // הערך שנמדד, לא המוחלק
                 },
                 legend: {
                     display: true,
