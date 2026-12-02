@@ -1273,6 +1273,8 @@ function renderHistory() {
     const shown = byDay(inRange(chrono));
     renderChartWeight(shown);
     renderChartBMI(shown);
+    fitTipSpace(chartWeight);
+    fitTipSpace(chartBMI);
 }
 
 /* ─── סיכום: מספר המדידות ותאריך הראשונה (כל המדידות, בלי קשר לטווח שנבחר) ─── */
@@ -1504,13 +1506,33 @@ function autoHideTooltip(e, els, chart) {
 }
 const TOOLTIP_FADE = { animation: { duration: REDUCE_MOTION ? 0 : 700 } };
 
-/* התווית יושבת ברצועה שמורה מעל הגרף (ולא בתוכו), עם חץ שמצביע על התאריך שנבחר —
-   כך היא אף פעם לא מסתירה את הקו או את הנקודות */
+/* התווית יושבת צמוד מעל הנקודה הגבוהה ביותר בגרף, עם חץ שמצביע על התאריך שנבחר —
+   כך היא קרובה לקו אבל אף פעם לא מסתירה אותו. כשהקו מגיע עד לראש הגרף, היא עולה
+   לרצועה השמורה שמעליו */
 const TIP_SPACE = 54;   // גובה הרצועה מעל הגרף, בפיקסלים
+function highestY(ch) {   // הנקודה הגבוהה ביותר בתוך שטח הגרף (בפיקסלים מלמעלה)
+    const area = ch.chartArea;
+    let top = area.bottom;
+    ch.data.datasets.forEach((ds, i) => ch.getDatasetMeta(i).data.forEach(el => {
+        const { x, y } = el.getProps(['x', 'y'], true);   // המיקום הסופי (גם באמצע הנפשת פתיחה)
+        if (x >= area.left - 1 && x <= area.right + 1 && y < top) top = y;
+    }));
+    return Math.max(top, area.top);
+}
 if (window.Chart) Chart.Tooltip.positioners.aboveChart = function (items) {
     if (!items.length) return false;
-    return { x: items[0].element.x, y: this.chart.chartArea.top - 4 };
+    return { x: items[0].element.x, y: highestY(this.chart) - 10 };
 };
+/* מוסיף מעל הגרף רק את הרווח שחסר לתווית — אם יש מספיק מקום מעל הקו, לא מוסיפים כלום */
+function fitTipSpace(ch) {
+    for (let i = 0; i < 2; i++) {   // פעמיים — כי הוספת רווח מכווצת מעט את הגרף
+        const free = highestY(ch) - ch.chartArea.top;   // כמה מקום יש בין ראש הגרף לנקודה הגבוהה
+        const pad = Math.max(0, Math.round(TIP_SPACE - free));
+        if (Math.abs(pad - (ch.options.layout.padding.top || 0)) < 2) return;
+        ch.options.layout.padding = { top: pad };
+        ch.update();
+    }
+}
 const TOOLTIP_ABOVE = { position: 'aboveChart', yAlign: 'bottom', caretSize: 6 };
 
 function renderChartWeight(data) {
@@ -1562,7 +1584,7 @@ function renderChartWeight(data) {
             ...(rangeZoom ? { animation: false } : {}),   // במעבר טווח — הנפשת הזום במקום "צמיחה" מלמטה
             interaction: TOUCH_INTERACTION,
             onHover: autoHideTooltip,
-            layout: { padding: { top: TIP_SPACE } },
+            layout: { padding: { top: 0 } },
             plugins: { legend: { display: false }, tooltip: { ...TOOLTIP_FADE, ...TOOLTIP_ABOVE,
                 filter: i => i.dataset.label === 'משקל (ק"ג)',
                 callbacks: { title: tooltipDate(data),
@@ -1621,7 +1643,7 @@ function renderChartBMI(data) {
             ...(rangeZoom ? { animation: false } : {}),   // במעבר טווח — הנפשת הזום במקום "צמיחה" מלמטה
             interaction: TOUCH_INTERACTION,
             onHover: autoHideTooltip,
-            layout: { padding: { top: TIP_SPACE } },
+            layout: { padding: { top: 0 } },
             plugins: {
                 tooltip: { ...TOOLTIP_FADE, ...TOOLTIP_ABOVE,
                     filter: i => i.dataset.label === 'BMI',
