@@ -1117,6 +1117,35 @@ window.addEventListener('DOMContentLoaded', () => {
     // else show registration screen (already visible)
 });
 
+/* ─── מקלדת: כשהיא נפתחת בשדה המשקל, גוללים כך שהמשקל, ה-BMI וכפתור "שמור" יופיעו מעליה ─── */
+const KB_MARGIN = 12;   // רווח (פיקסלים) בין כפתור "שמור" לקצה המקלדת
+function fitEntryAboveKeyboard() {
+    const vv = window.visualViewport;
+    const input = document.getElementById('e-weight');
+    if (!vv || document.activeElement !== input) return;
+    const top    = input.closest('.fg').getBoundingClientRect().top;
+    const bottom = document.querySelector('#scr-entry .btn-pri').getBoundingClientRect().bottom;
+    const visTop = vv.offsetTop, visBottom = vv.offsetTop + vv.height;
+    // אם הכל נכנס — כפתור "שמור" צמוד מעל המקלדת; אחרת — שדה המשקל בראש החלק הגלוי
+    const delta = (bottom - top + 2 * KB_MARGIN <= vv.height)
+        ? bottom - (visBottom - KB_MARGIN)
+        : top - (visTop + KB_MARGIN);
+    if (Math.abs(delta) > 2) window.scrollBy(0, delta);
+}
+(function () {
+    const input = document.getElementById('e-weight');
+    if (!input) return;
+    let stopAt = 0;
+    const onResize = () => { if (Date.now() < stopAt) fitEntryAboveKeyboard(); };
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
+    input.addEventListener('focus', () => {
+        stopAt = Date.now() + 1500;   // מגיבים לשינוי גודל המסך רק בזמן פתיחת המקלדת
+        [100, 350, 700].forEach(ms => setTimeout(fitEntryAboveKeyboard, ms));
+    });
+    // תיבת ה-BMI מופיעה רק עם הספרה הראשונה ודוחפת את "שמור" למטה — מתאימים שוב
+    input.addEventListener('input', () => requestAnimationFrame(fitEntryAboveKeyboard));
+})();
+
 /* ─── REGISTRATION ─── */
 function selectGender(g) {
     selectedGender = g;
