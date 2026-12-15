@@ -1183,7 +1183,7 @@ function enterApp() {
     showTab('entry');
 }
 
-const BAND_NEAR_KG = 10;   // מרחק מקסימלי (ק"ג) מהטווח התקין שבו הרצועה מוצגת בגרף
+const BAND_NEAR_KG = 3;    // מרחק מקסימלי (ק"ג) מהטווח התקין שבו הרצועה מוצגת בגרף — רחוק מזה היא משטיחה את הירידה (2026-12-15)
 /* טווח משקל שבו BMI תקין (18.5–24.9) לפי הגובה */
 function healthyRange() {
     const h2 = (user.height / 100) ** 2;
@@ -1629,15 +1629,20 @@ function renderChartWeight(data) {
     });
 }
 
+const BMI_PAD = 1;   // מרווח (יחידות BMI) מעל ומתחת לערכי המטופל בגרף
 function renderChartBMI(data) {
     const ctx = document.getElementById('chart-bmi').getContext('2d');
     if (chartBMI) chartBMI.destroy();
 
+    // הציר מתמקד בערכי המטופל (כמו בגרף המשקל), וקו ייחוס מוצג רק אם הוא נופל בתחום הזה —
+    // אחרת הקווים מותחים את הציר מ-18 עד 30 והירידה נראית שטוחה (2026-12-15)
+    const bs = data.map(r => r.bmi);
+    const yMin = Math.floor(Math.min(...bs) - BMI_PAD), yMax = Math.ceil(Math.max(...bs) + BMI_PAD);
     const refLines = [
         { value: 18.5, label: '18.5', color: '#5B8FD6' },
         { value: 25,   label: '25',   color: '#E2875A' },
         { value: 30,   label: '30',   color: '#C2456B' }
-    ];
+    ].filter(ref => ref.value >= yMin && ref.value <= yMax);
 
     chartBMI = new Chart(ctx, {
         type: 'line',
@@ -1680,7 +1685,7 @@ function renderChartBMI(data) {
                                  label: c => `BMI: ${data[c.dataIndex].bmi}${dayNote(data[c.dataIndex])}` }   // הערך שנמדד, לא המוחלק
                 },
                 legend: {
-                    display: true, position: 'bottom',   // למטה — שהרצועה העליונה תישאר פנויה לתווית
+                    display: refLines.length > 0, position: 'bottom',   // בלי קווי ייחוס — אין מה להסביר   // למטה — שהרצועה העליונה תישאר פנויה לתווית
                     labels: {
                         font: { size: 11 }, usePointStyle: true, pointStyle: 'line', pointStyleWidth: 28,
                         /* מקרא בצורת קו (רציף/מקווקו כמו בגרף), לא ריבוע */
@@ -1691,7 +1696,7 @@ function renderChartBMI(data) {
             },
             scales: {
                 x: timeAxis(data),
-                y: { ticks: { font: { size: 11 } } }
+                y: { ticks: { font: { size: 11 } }, suggestedMin: yMin, suggestedMax: yMax }
             }
         }
     });
